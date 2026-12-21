@@ -1,6 +1,6 @@
 # Vanguard, device defense guard for Fathom
 
-Monitors Fathom ML / rogue behavior. Alerts via **Telegram** (same bot as `~/bb`), heartbeats / fails via **Cronitor**, and exposes a **loopback kill API** so you can stop Fathom with one request.
+Monitors a local AI agent for rogue behavior. Alerts via **Telegram**, sends heartbeats / failure checks via **Cronitor**, and exposes a **loopback kill API** so you can stop the agent with one request.
 
 ## Layout
 
