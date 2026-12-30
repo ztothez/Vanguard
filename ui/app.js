@@ -9,9 +9,25 @@ const api = async (path, options = {}) => {
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 };
-const escapeHtml = (value) => String(value ?? "").replace(/[&<>\"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const time = (value) => value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
-function renderEvent(label, detail, stamp, state = "OK") { return `<div class="event"><span class="event-time">${escapeHtml(time(stamp))}</span><div><strong>${escapeHtml(label)}</strong><p>${escapeHtml(detail)}</p></div><span class="event-status ${state === "TRIP" ? "alert" : state === "WARN" ? "warn" : ""}">${state}</span></div>`; }
+function createEventNode(label, detail, stamp, state = "OK") {
+  const row = document.createElement("div");
+  row.className = "event";
+  const timeEl = document.createElement("span");
+  timeEl.className = "event-time";
+  timeEl.textContent = time(stamp);
+  const body = document.createElement("div");
+  const titleEl = document.createElement("strong");
+  titleEl.textContent = String(label ?? "");
+  const detailEl = document.createElement("p");
+  detailEl.textContent = String(detail ?? "");
+  body.append(titleEl, detailEl);
+  const statusEl = document.createElement("span");
+  statusEl.className = `event-status ${state === "TRIP" ? "alert" : state === "WARN" ? "warn" : ""}`.trim();
+  statusEl.textContent = String(state ?? "OK");
+  row.append(timeEl, body, statusEl);
+  return row;
+}
 function render(data) {
   const killed = Boolean(data.killed);
   const hard = data.hard || data.trips || [];
@@ -26,8 +42,8 @@ function render(data) {
   $("hard-trips").textContent = hard.length;
   $("soft-signals").textContent = soft.length;
   $("guard-port").textContent = data.config?.guard_port || "8766";
-  const events = [...hard.map((x) => renderEvent("Hard policy trip", x.detail, data.ts, "TRIP")), ...soft.map((x) => renderEvent("Soft signal", x.detail, data.ts, "WARN")), ...(data.notes || []).map((x) => renderEvent("Guard note", x.detail, data.ts))];
-  $("events").innerHTML = events.length ? events.join("") : renderEvent("Perimeter check complete", "No policy violations detected.", data.ts);
+  const events = [...hard.map((x) => createEventNode("Hard policy trip", x.detail, data.ts, "TRIP")), ...soft.map((x) => createEventNode("Soft signal", x.detail, data.ts, "WARN")), ...(data.notes || []).map((x) => createEventNode("Guard note", x.detail, data.ts))];
+  $("events").replaceChildren(...(events.length ? events : [createEventNode("Perimeter check complete", "No policy violations detected.", data.ts)]));
 }
 async function refresh() { try { const data = await api("/status"); render(data); } catch (error) { $("protection-state").textContent = "Guard unreachable"; $("protection-detail").textContent = error.message; } }
 async function action(path, body) { const status = $("form-status"); status.textContent = "Sending command…"; try { const t = token(); if (!t) throw new Error("Enter the guard token first."); sessionStorage.setItem("vanguard-token", t); await api(path, { method: "POST", body: JSON.stringify(body) }); status.textContent = "Command accepted."; await refresh(); } catch (error) { status.textContent = error.message; } }
